@@ -351,6 +351,36 @@ class RecordingTags extends Table {
   Set<Column<Object>> get primaryKey => {recordingId, tagId};
 }
 
+/// What the user has reviewed in the Study tab, and when it comes back.
+///
+/// Keyed by the item's own prompt text rather than its position, because nothing in the
+/// NoteDocument schema gives a flashcard or a quiz question an id, and re-running the
+/// structuring stage rewrites the whole note. An index would silently reattach a month of
+/// review history to whichever card the model happened to list third that time. See
+/// `StudyPlan.keyFor` in transcript_core for the normalization and the trade it accepts.
+///
+/// Cascaded from the recording: this progress is only ever reachable through that
+/// recording's Study tab, so a row that outlived it is a row nobody could see or clear.
+@DataClassName('StudyProgressRow')
+class StudyProgressEntries extends Table {
+  TextColumn get recordingId =>
+      text().references(Recordings, #id, onDelete: KeyAction.cascade)();
+
+  TextColumn get itemKey => text()();
+
+  IntColumn get box => integer().withDefault(const Constant(0))();
+  IntColumn get reviews => integer().withDefault(const Constant(0))();
+  IntColumn get lapses => integer().withDefault(const Constant(0))();
+
+  DateTimeColumn get lastReviewedAt => dateTime().nullable()();
+  DateTimeColumn get dueAt => dateTime().nullable()();
+
+  // Natural key. A synthetic id would need generating, and there is exactly one row per
+  // item per recording by definition.
+  @override
+  Set<Column<Object>> get primaryKey => {recordingId, itemKey};
+}
+
 @DriftDatabase(
   tables: [
     Recordings,
@@ -363,6 +393,7 @@ class RecordingTags extends Table {
     RecallChunks,
     Tags,
     RecordingTags,
+    StudyProgressEntries,
   ],
 )
 class TranscriptDatabase extends _$TranscriptDatabase {
@@ -371,7 +402,7 @@ class TranscriptDatabase extends _$TranscriptDatabase {
   TranscriptDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -415,6 +446,9 @@ class TranscriptDatabase extends _$TranscriptDatabase {
             await m.createTable(tags);
             await m.createTable(recordingTags);
             await m.addColumn(recordings, recordings.folder);
+          }
+          if (from < 12) {
+            await m.createTable(studyProgressEntries);
           }
         },
         beforeOpen: (details) async {

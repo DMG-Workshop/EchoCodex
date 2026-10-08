@@ -4903,6 +4903,399 @@ class RecordingTagsCompanion extends UpdateCompanion<RecordingTagRow> {
   }
 }
 
+class $StudyProgressEntriesTable extends StudyProgressEntries
+    with TableInfo<$StudyProgressEntriesTable, StudyProgressRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StudyProgressEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _recordingIdMeta =
+      const VerificationMeta('recordingId');
+  @override
+  late final GeneratedColumn<String> recordingId = GeneratedColumn<String>(
+      'recording_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES recordings (id) ON DELETE CASCADE'));
+  static const VerificationMeta _itemKeyMeta =
+      const VerificationMeta('itemKey');
+  @override
+  late final GeneratedColumn<String> itemKey = GeneratedColumn<String>(
+      'item_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _boxMeta = const VerificationMeta('box');
+  @override
+  late final GeneratedColumn<int> box = GeneratedColumn<int>(
+      'box', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _reviewsMeta =
+      const VerificationMeta('reviews');
+  @override
+  late final GeneratedColumn<int> reviews = GeneratedColumn<int>(
+      'reviews', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _lapsesMeta = const VerificationMeta('lapses');
+  @override
+  late final GeneratedColumn<int> lapses = GeneratedColumn<int>(
+      'lapses', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _lastReviewedAtMeta =
+      const VerificationMeta('lastReviewedAt');
+  @override
+  late final GeneratedColumn<DateTime> lastReviewedAt =
+      GeneratedColumn<DateTime>('last_reviewed_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _dueAtMeta = const VerificationMeta('dueAt');
+  @override
+  late final GeneratedColumn<DateTime> dueAt = GeneratedColumn<DateTime>(
+      'due_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [recordingId, itemKey, box, reviews, lapses, lastReviewedAt, dueAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'study_progress_entries';
+  @override
+  VerificationContext validateIntegrity(Insertable<StudyProgressRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('recording_id')) {
+      context.handle(
+          _recordingIdMeta,
+          recordingId.isAcceptableOrUnknown(
+              data['recording_id']!, _recordingIdMeta));
+    } else if (isInserting) {
+      context.missing(_recordingIdMeta);
+    }
+    if (data.containsKey('item_key')) {
+      context.handle(_itemKeyMeta,
+          itemKey.isAcceptableOrUnknown(data['item_key']!, _itemKeyMeta));
+    } else if (isInserting) {
+      context.missing(_itemKeyMeta);
+    }
+    if (data.containsKey('box')) {
+      context.handle(
+          _boxMeta, box.isAcceptableOrUnknown(data['box']!, _boxMeta));
+    }
+    if (data.containsKey('reviews')) {
+      context.handle(_reviewsMeta,
+          reviews.isAcceptableOrUnknown(data['reviews']!, _reviewsMeta));
+    }
+    if (data.containsKey('lapses')) {
+      context.handle(_lapsesMeta,
+          lapses.isAcceptableOrUnknown(data['lapses']!, _lapsesMeta));
+    }
+    if (data.containsKey('last_reviewed_at')) {
+      context.handle(
+          _lastReviewedAtMeta,
+          lastReviewedAt.isAcceptableOrUnknown(
+              data['last_reviewed_at']!, _lastReviewedAtMeta));
+    }
+    if (data.containsKey('due_at')) {
+      context.handle(
+          _dueAtMeta, dueAt.isAcceptableOrUnknown(data['due_at']!, _dueAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {recordingId, itemKey};
+  @override
+  StudyProgressRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StudyProgressRow(
+      recordingId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}recording_id'])!,
+      itemKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}item_key'])!,
+      box: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}box'])!,
+      reviews: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}reviews'])!,
+      lapses: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}lapses'])!,
+      lastReviewedAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}last_reviewed_at']),
+      dueAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}due_at']),
+    );
+  }
+
+  @override
+  $StudyProgressEntriesTable createAlias(String alias) {
+    return $StudyProgressEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class StudyProgressRow extends DataClass
+    implements Insertable<StudyProgressRow> {
+  final String recordingId;
+  final String itemKey;
+  final int box;
+  final int reviews;
+  final int lapses;
+  final DateTime? lastReviewedAt;
+  final DateTime? dueAt;
+  const StudyProgressRow(
+      {required this.recordingId,
+      required this.itemKey,
+      required this.box,
+      required this.reviews,
+      required this.lapses,
+      this.lastReviewedAt,
+      this.dueAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['recording_id'] = Variable<String>(recordingId);
+    map['item_key'] = Variable<String>(itemKey);
+    map['box'] = Variable<int>(box);
+    map['reviews'] = Variable<int>(reviews);
+    map['lapses'] = Variable<int>(lapses);
+    if (!nullToAbsent || lastReviewedAt != null) {
+      map['last_reviewed_at'] = Variable<DateTime>(lastReviewedAt);
+    }
+    if (!nullToAbsent || dueAt != null) {
+      map['due_at'] = Variable<DateTime>(dueAt);
+    }
+    return map;
+  }
+
+  StudyProgressEntriesCompanion toCompanion(bool nullToAbsent) {
+    return StudyProgressEntriesCompanion(
+      recordingId: Value(recordingId),
+      itemKey: Value(itemKey),
+      box: Value(box),
+      reviews: Value(reviews),
+      lapses: Value(lapses),
+      lastReviewedAt: lastReviewedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastReviewedAt),
+      dueAt:
+          dueAt == null && nullToAbsent ? const Value.absent() : Value(dueAt),
+    );
+  }
+
+  factory StudyProgressRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StudyProgressRow(
+      recordingId: serializer.fromJson<String>(json['recordingId']),
+      itemKey: serializer.fromJson<String>(json['itemKey']),
+      box: serializer.fromJson<int>(json['box']),
+      reviews: serializer.fromJson<int>(json['reviews']),
+      lapses: serializer.fromJson<int>(json['lapses']),
+      lastReviewedAt: serializer.fromJson<DateTime?>(json['lastReviewedAt']),
+      dueAt: serializer.fromJson<DateTime?>(json['dueAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'recordingId': serializer.toJson<String>(recordingId),
+      'itemKey': serializer.toJson<String>(itemKey),
+      'box': serializer.toJson<int>(box),
+      'reviews': serializer.toJson<int>(reviews),
+      'lapses': serializer.toJson<int>(lapses),
+      'lastReviewedAt': serializer.toJson<DateTime?>(lastReviewedAt),
+      'dueAt': serializer.toJson<DateTime?>(dueAt),
+    };
+  }
+
+  StudyProgressRow copyWith(
+          {String? recordingId,
+          String? itemKey,
+          int? box,
+          int? reviews,
+          int? lapses,
+          Value<DateTime?> lastReviewedAt = const Value.absent(),
+          Value<DateTime?> dueAt = const Value.absent()}) =>
+      StudyProgressRow(
+        recordingId: recordingId ?? this.recordingId,
+        itemKey: itemKey ?? this.itemKey,
+        box: box ?? this.box,
+        reviews: reviews ?? this.reviews,
+        lapses: lapses ?? this.lapses,
+        lastReviewedAt:
+            lastReviewedAt.present ? lastReviewedAt.value : this.lastReviewedAt,
+        dueAt: dueAt.present ? dueAt.value : this.dueAt,
+      );
+  StudyProgressRow copyWithCompanion(StudyProgressEntriesCompanion data) {
+    return StudyProgressRow(
+      recordingId:
+          data.recordingId.present ? data.recordingId.value : this.recordingId,
+      itemKey: data.itemKey.present ? data.itemKey.value : this.itemKey,
+      box: data.box.present ? data.box.value : this.box,
+      reviews: data.reviews.present ? data.reviews.value : this.reviews,
+      lapses: data.lapses.present ? data.lapses.value : this.lapses,
+      lastReviewedAt: data.lastReviewedAt.present
+          ? data.lastReviewedAt.value
+          : this.lastReviewedAt,
+      dueAt: data.dueAt.present ? data.dueAt.value : this.dueAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyProgressRow(')
+          ..write('recordingId: $recordingId, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('box: $box, ')
+          ..write('reviews: $reviews, ')
+          ..write('lapses: $lapses, ')
+          ..write('lastReviewedAt: $lastReviewedAt, ')
+          ..write('dueAt: $dueAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      recordingId, itemKey, box, reviews, lapses, lastReviewedAt, dueAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StudyProgressRow &&
+          other.recordingId == this.recordingId &&
+          other.itemKey == this.itemKey &&
+          other.box == this.box &&
+          other.reviews == this.reviews &&
+          other.lapses == this.lapses &&
+          other.lastReviewedAt == this.lastReviewedAt &&
+          other.dueAt == this.dueAt);
+}
+
+class StudyProgressEntriesCompanion extends UpdateCompanion<StudyProgressRow> {
+  final Value<String> recordingId;
+  final Value<String> itemKey;
+  final Value<int> box;
+  final Value<int> reviews;
+  final Value<int> lapses;
+  final Value<DateTime?> lastReviewedAt;
+  final Value<DateTime?> dueAt;
+  final Value<int> rowid;
+  const StudyProgressEntriesCompanion({
+    this.recordingId = const Value.absent(),
+    this.itemKey = const Value.absent(),
+    this.box = const Value.absent(),
+    this.reviews = const Value.absent(),
+    this.lapses = const Value.absent(),
+    this.lastReviewedAt = const Value.absent(),
+    this.dueAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StudyProgressEntriesCompanion.insert({
+    required String recordingId,
+    required String itemKey,
+    this.box = const Value.absent(),
+    this.reviews = const Value.absent(),
+    this.lapses = const Value.absent(),
+    this.lastReviewedAt = const Value.absent(),
+    this.dueAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : recordingId = Value(recordingId),
+        itemKey = Value(itemKey);
+  static Insertable<StudyProgressRow> custom({
+    Expression<String>? recordingId,
+    Expression<String>? itemKey,
+    Expression<int>? box,
+    Expression<int>? reviews,
+    Expression<int>? lapses,
+    Expression<DateTime>? lastReviewedAt,
+    Expression<DateTime>? dueAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (recordingId != null) 'recording_id': recordingId,
+      if (itemKey != null) 'item_key': itemKey,
+      if (box != null) 'box': box,
+      if (reviews != null) 'reviews': reviews,
+      if (lapses != null) 'lapses': lapses,
+      if (lastReviewedAt != null) 'last_reviewed_at': lastReviewedAt,
+      if (dueAt != null) 'due_at': dueAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StudyProgressEntriesCompanion copyWith(
+      {Value<String>? recordingId,
+      Value<String>? itemKey,
+      Value<int>? box,
+      Value<int>? reviews,
+      Value<int>? lapses,
+      Value<DateTime?>? lastReviewedAt,
+      Value<DateTime?>? dueAt,
+      Value<int>? rowid}) {
+    return StudyProgressEntriesCompanion(
+      recordingId: recordingId ?? this.recordingId,
+      itemKey: itemKey ?? this.itemKey,
+      box: box ?? this.box,
+      reviews: reviews ?? this.reviews,
+      lapses: lapses ?? this.lapses,
+      lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
+      dueAt: dueAt ?? this.dueAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (recordingId.present) {
+      map['recording_id'] = Variable<String>(recordingId.value);
+    }
+    if (itemKey.present) {
+      map['item_key'] = Variable<String>(itemKey.value);
+    }
+    if (box.present) {
+      map['box'] = Variable<int>(box.value);
+    }
+    if (reviews.present) {
+      map['reviews'] = Variable<int>(reviews.value);
+    }
+    if (lapses.present) {
+      map['lapses'] = Variable<int>(lapses.value);
+    }
+    if (lastReviewedAt.present) {
+      map['last_reviewed_at'] = Variable<DateTime>(lastReviewedAt.value);
+    }
+    if (dueAt.present) {
+      map['due_at'] = Variable<DateTime>(dueAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyProgressEntriesCompanion(')
+          ..write('recordingId: $recordingId, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('box: $box, ')
+          ..write('reviews: $reviews, ')
+          ..write('lapses: $lapses, ')
+          ..write('lastReviewedAt: $lastReviewedAt, ')
+          ..write('dueAt: $dueAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$TranscriptDatabase extends GeneratedDatabase {
   _$TranscriptDatabase(QueryExecutor e) : super(e);
   $TranscriptDatabaseManager get managers => $TranscriptDatabaseManager(this);
@@ -4917,6 +5310,8 @@ abstract class _$TranscriptDatabase extends GeneratedDatabase {
   late final $RecallChunksTable recallChunks = $RecallChunksTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $RecordingTagsTable recordingTags = $RecordingTagsTable(this);
+  late final $StudyProgressEntriesTable studyProgressEntries =
+      $StudyProgressEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4931,7 +5326,8 @@ abstract class _$TranscriptDatabase extends GeneratedDatabase {
         ganttEntries,
         recallChunks,
         tags,
-        recordingTags
+        recordingTags,
+        studyProgressEntries
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -4983,6 +5379,13 @@ abstract class _$TranscriptDatabase extends GeneratedDatabase {
                 limitUpdateKind: UpdateKind.delete),
             result: [
               TableUpdate('recording_tags', kind: UpdateKind.delete),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('recordings',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('study_progress_entries', kind: UpdateKind.delete),
             ],
           ),
         ],
@@ -5126,6 +5529,24 @@ final class $$RecordingsTableReferences
         .filter((f) => f.recordingId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recordingTagsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$StudyProgressEntriesTable, List<StudyProgressRow>>
+      _studyProgressEntriesRefsTable(_$TranscriptDatabase db) =>
+          MultiTypedResultKey.fromTable(db.studyProgressEntries,
+              aliasName:
+                  'recordings__id__study_progress_entries__recording_id');
+
+  $$StudyProgressEntriesTableProcessedTableManager
+      get studyProgressEntriesRefs {
+    final manager = $$StudyProgressEntriesTableTableManager(
+            $_db, $_db.studyProgressEntries)
+        .filter((f) => f.recordingId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_studyProgressEntriesRefsTable($_db));
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
@@ -5332,6 +5753,28 @@ class $$RecordingsTableFilterComposer
             $$RecordingTagsTableFilterComposer(
               $db: $db,
               $table: $db.recordingTags,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> studyProgressEntriesRefs(
+      Expression<bool> Function($$StudyProgressEntriesTableFilterComposer f)
+          f) {
+    final $$StudyProgressEntriesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.studyProgressEntries,
+        getReferencedColumn: (t) => t.recordingId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$StudyProgressEntriesTableFilterComposer(
+              $db: $db,
+              $table: $db.studyProgressEntries,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -5627,6 +6070,29 @@ class $$RecordingsTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> studyProgressEntriesRefs<T extends Object>(
+      Expression<T> Function($$StudyProgressEntriesTableAnnotationComposer a)
+          f) {
+    final $$StudyProgressEntriesTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.studyProgressEntries,
+            getReferencedColumn: (t) => t.recordingId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$StudyProgressEntriesTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.studyProgressEntries,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
 }
 
 class $$RecordingsTableTableManager extends RootTableManager<
@@ -5646,7 +6112,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
         bool codexNotesRefs,
         bool ganttEntriesRefs,
         bool recallChunksRefs,
-        bool recordingTagsRefs})> {
+        bool recordingTagsRefs,
+        bool studyProgressEntriesRefs})> {
   $$RecordingsTableTableManager(_$TranscriptDatabase db, $RecordingsTable table)
       : super(TableManagerState(
           db: db,
@@ -5769,7 +6236,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
               codexNotesRefs = false,
               ganttEntriesRefs = false,
               recallChunksRefs = false,
-              recordingTagsRefs = false}) {
+              recordingTagsRefs = false,
+              studyProgressEntriesRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
@@ -5778,7 +6246,8 @@ class $$RecordingsTableTableManager extends RootTableManager<
                 if (codexNotesRefs) db.codexNotes,
                 if (ganttEntriesRefs) db.ganttEntries,
                 if (recallChunksRefs) db.recallChunks,
-                if (recordingTagsRefs) db.recordingTags
+                if (recordingTagsRefs) db.recordingTags,
+                if (studyProgressEntriesRefs) db.studyProgressEntries
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -5860,6 +6329,19 @@ class $$RecordingsTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems
                                 .where((e) => e.recordingId == item.id),
+                        typedResults: items),
+                  if (studyProgressEntriesRefs)
+                    await $_getPrefetchedData<Recording, $RecordingsTable,
+                            StudyProgressRow>(
+                        currentTable: table,
+                        referencedTable: $$RecordingsTableReferences
+                            ._studyProgressEntriesRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$RecordingsTableReferences(db, table, p0)
+                                .studyProgressEntriesRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.recordingId == item.id),
                         typedResults: items)
                 ];
               },
@@ -5885,7 +6367,8 @@ typedef $$RecordingsTableProcessedTableManager = ProcessedTableManager<
         bool codexNotesRefs,
         bool ganttEntriesRefs,
         bool recallChunksRefs,
-        bool recordingTagsRefs})>;
+        bool recordingTagsRefs,
+        bool studyProgressEntriesRefs})>;
 typedef $$ChunksTableCreateCompanionBuilder = ChunksCompanion Function({
   required String id,
   required String recordingId,
@@ -8553,6 +9036,320 @@ typedef $$RecordingTagsTableProcessedTableManager = ProcessedTableManager<
     (RecordingTagRow, $$RecordingTagsTableReferences),
     RecordingTagRow,
     PrefetchHooks Function({bool recordingId, bool tagId})>;
+typedef $$StudyProgressEntriesTableCreateCompanionBuilder
+    = StudyProgressEntriesCompanion Function({
+  required String recordingId,
+  required String itemKey,
+  Value<int> box,
+  Value<int> reviews,
+  Value<int> lapses,
+  Value<DateTime?> lastReviewedAt,
+  Value<DateTime?> dueAt,
+  Value<int> rowid,
+});
+typedef $$StudyProgressEntriesTableUpdateCompanionBuilder
+    = StudyProgressEntriesCompanion Function({
+  Value<String> recordingId,
+  Value<String> itemKey,
+  Value<int> box,
+  Value<int> reviews,
+  Value<int> lapses,
+  Value<DateTime?> lastReviewedAt,
+  Value<DateTime?> dueAt,
+  Value<int> rowid,
+});
+
+final class $$StudyProgressEntriesTableReferences extends BaseReferences<
+    _$TranscriptDatabase, $StudyProgressEntriesTable, StudyProgressRow> {
+  $$StudyProgressEntriesTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $RecordingsTable _recordingIdTable(_$TranscriptDatabase db) =>
+      db.recordings
+          .createAlias('study_progress_entries__recording_id__recordings__id');
+
+  $$RecordingsTableProcessedTableManager get recordingId {
+    final $_column = $_itemColumn<String>('recording_id')!;
+
+    final manager = $$RecordingsTableTableManager($_db, $_db.recordings)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_recordingIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$StudyProgressEntriesTableFilterComposer
+    extends Composer<_$TranscriptDatabase, $StudyProgressEntriesTable> {
+  $$StudyProgressEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get itemKey => $composableBuilder(
+      column: $table.itemKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get box => $composableBuilder(
+      column: $table.box, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get reviews => $composableBuilder(
+      column: $table.reviews, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lapses => $composableBuilder(
+      column: $table.lapses, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastReviewedAt => $composableBuilder(
+      column: $table.lastReviewedAt,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get dueAt => $composableBuilder(
+      column: $table.dueAt, builder: (column) => ColumnFilters(column));
+
+  $$RecordingsTableFilterComposer get recordingId {
+    final $$RecordingsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.recordingId,
+        referencedTable: $db.recordings,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$RecordingsTableFilterComposer(
+              $db: $db,
+              $table: $db.recordings,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$StudyProgressEntriesTableOrderingComposer
+    extends Composer<_$TranscriptDatabase, $StudyProgressEntriesTable> {
+  $$StudyProgressEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get itemKey => $composableBuilder(
+      column: $table.itemKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get box => $composableBuilder(
+      column: $table.box, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get reviews => $composableBuilder(
+      column: $table.reviews, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get lapses => $composableBuilder(
+      column: $table.lapses, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastReviewedAt => $composableBuilder(
+      column: $table.lastReviewedAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get dueAt => $composableBuilder(
+      column: $table.dueAt, builder: (column) => ColumnOrderings(column));
+
+  $$RecordingsTableOrderingComposer get recordingId {
+    final $$RecordingsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.recordingId,
+        referencedTable: $db.recordings,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$RecordingsTableOrderingComposer(
+              $db: $db,
+              $table: $db.recordings,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$StudyProgressEntriesTableAnnotationComposer
+    extends Composer<_$TranscriptDatabase, $StudyProgressEntriesTable> {
+  $$StudyProgressEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get itemKey =>
+      $composableBuilder(column: $table.itemKey, builder: (column) => column);
+
+  GeneratedColumn<int> get box =>
+      $composableBuilder(column: $table.box, builder: (column) => column);
+
+  GeneratedColumn<int> get reviews =>
+      $composableBuilder(column: $table.reviews, builder: (column) => column);
+
+  GeneratedColumn<int> get lapses =>
+      $composableBuilder(column: $table.lapses, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastReviewedAt => $composableBuilder(
+      column: $table.lastReviewedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dueAt =>
+      $composableBuilder(column: $table.dueAt, builder: (column) => column);
+
+  $$RecordingsTableAnnotationComposer get recordingId {
+    final $$RecordingsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.recordingId,
+        referencedTable: $db.recordings,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$RecordingsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.recordings,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$StudyProgressEntriesTableTableManager extends RootTableManager<
+    _$TranscriptDatabase,
+    $StudyProgressEntriesTable,
+    StudyProgressRow,
+    $$StudyProgressEntriesTableFilterComposer,
+    $$StudyProgressEntriesTableOrderingComposer,
+    $$StudyProgressEntriesTableAnnotationComposer,
+    $$StudyProgressEntriesTableCreateCompanionBuilder,
+    $$StudyProgressEntriesTableUpdateCompanionBuilder,
+    (StudyProgressRow, $$StudyProgressEntriesTableReferences),
+    StudyProgressRow,
+    PrefetchHooks Function({bool recordingId})> {
+  $$StudyProgressEntriesTableTableManager(
+      _$TranscriptDatabase db, $StudyProgressEntriesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StudyProgressEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StudyProgressEntriesTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StudyProgressEntriesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> recordingId = const Value.absent(),
+            Value<String> itemKey = const Value.absent(),
+            Value<int> box = const Value.absent(),
+            Value<int> reviews = const Value.absent(),
+            Value<int> lapses = const Value.absent(),
+            Value<DateTime?> lastReviewedAt = const Value.absent(),
+            Value<DateTime?> dueAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StudyProgressEntriesCompanion(
+            recordingId: recordingId,
+            itemKey: itemKey,
+            box: box,
+            reviews: reviews,
+            lapses: lapses,
+            lastReviewedAt: lastReviewedAt,
+            dueAt: dueAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String recordingId,
+            required String itemKey,
+            Value<int> box = const Value.absent(),
+            Value<int> reviews = const Value.absent(),
+            Value<int> lapses = const Value.absent(),
+            Value<DateTime?> lastReviewedAt = const Value.absent(),
+            Value<DateTime?> dueAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StudyProgressEntriesCompanion.insert(
+            recordingId: recordingId,
+            itemKey: itemKey,
+            box: box,
+            reviews: reviews,
+            lapses: lapses,
+            lastReviewedAt: lastReviewedAt,
+            dueAt: dueAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$StudyProgressEntriesTable, StudyProgressRow>(
+                        table),
+                    $$StudyProgressEntriesTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({recordingId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (recordingId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.recordingId,
+                    referencedTable: $$StudyProgressEntriesTableReferences
+                        ._recordingIdTable(db),
+                    referencedColumn: $$StudyProgressEntriesTableReferences
+                        ._recordingIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$StudyProgressEntriesTableProcessedTableManager
+    = ProcessedTableManager<
+        _$TranscriptDatabase,
+        $StudyProgressEntriesTable,
+        StudyProgressRow,
+        $$StudyProgressEntriesTableFilterComposer,
+        $$StudyProgressEntriesTableOrderingComposer,
+        $$StudyProgressEntriesTableAnnotationComposer,
+        $$StudyProgressEntriesTableCreateCompanionBuilder,
+        $$StudyProgressEntriesTableUpdateCompanionBuilder,
+        (StudyProgressRow, $$StudyProgressEntriesTableReferences),
+        StudyProgressRow,
+        PrefetchHooks Function({bool recordingId})>;
 
 class $TranscriptDatabaseManager {
   final _$TranscriptDatabase _db;
@@ -8576,4 +9373,6 @@ class $TranscriptDatabaseManager {
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$RecordingTagsTableTableManager get recordingTags =>
       $$RecordingTagsTableTableManager(_db, _db.recordingTags);
+  $$StudyProgressEntriesTableTableManager get studyProgressEntries =>
+      $$StudyProgressEntriesTableTableManager(_db, _db.studyProgressEntries);
 }

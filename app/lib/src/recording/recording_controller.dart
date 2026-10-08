@@ -919,6 +919,11 @@ final recordingTagsProvider =
     StreamProvider.family<List<TagRow>, String>((ref, recordingId) =>
         ref.watch(repositoryProvider).watchTagsFor(recordingId));
 
+/// What has been reviewed on one recording's study items, by item key.
+final studyProgressProvider =
+    StreamProvider.family<Map<String, StudyState>, String>((ref, recordingId) =>
+        ref.watch(repositoryProvider).watchStudyProgress(recordingId));
+
 /// Every folder a recording has been filed in.
 final foldersProvider = StreamProvider<List<String>>(
   (ref) => ref.watch(repositoryProvider).watchFolders(),

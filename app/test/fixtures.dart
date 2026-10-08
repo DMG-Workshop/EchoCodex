@@ -649,6 +649,51 @@ class FakeRecordingRepository implements RecordingRepository {
         ];
       });
 
+  // --- Study progress -----------------------------------------------------------
+  //
+  // Real state, not a stub: the Study tab's whole point is that an answer is remembered,
+  // so a widget test that cannot observe that is testing nothing. The schedule itself
+  // comes from StudyPlan, the same one the app uses, so the fake cannot drift from it.
+
+  final Map<String, StudyState> _study = {};
+  final StreamController<void> _studyChanges =
+      StreamController<void>.broadcast();
+
+  /// Progress the fake starts with, for a test about what an existing history shows.
+  void seedStudy(String itemKey, StudyState state) {
+    _study[itemKey] = state;
+    _studyChanges.add(null);
+  }
+
+  @override
+  Stream<Map<String, StudyState>> watchStudyProgress(String recordingId) async* {
+    yield Map.of(_study);
+    yield* _studyChanges.stream.map((_) => Map.of(_study));
+  }
+
+  @override
+  Future<StudyState> recordStudyReview(
+    String recordingId,
+    String itemKey,
+    StudyGrade grade, {
+    DateTime? now,
+  }) async {
+    final after = StudyPlan.review(
+      _study[itemKey] ?? const StudyState(),
+      grade,
+      now ?? DateTime.now(),
+    );
+    _study[itemKey] = after;
+    _studyChanges.add(null);
+    return after;
+  }
+
+  @override
+  Future<void> resetStudyProgress(String recordingId) async {
+    _study.clear();
+    _studyChanges.add(null);
+  }
+
   @override
   Stream<Map<String, Set<String>>> watchTagIndex() => _onTagChange(() {
         final index = <String, Set<String>>{};

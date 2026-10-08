@@ -165,7 +165,7 @@ class _NoteView extends ConsumerWidget {
                     if (gantt)
                       TimelineView(recordingId: recording.id, note: note),
                     CalendarView(recordingId: recording.id, note: note),
-                    _StudyTab(note: note),
+                    _StudyTab(note: note, recordingId: recording.id),
                     _TranscriptTab(note: note, recording: recording),
                   ]);
                 },
@@ -391,14 +391,36 @@ class _PrivacyReport extends StatelessWidget {
 }
 
 /// Key concepts, flashcards and a quiz — the study aids, when any were generated.
-class _StudyTab extends StatelessWidget {
-  const _StudyTab({required this.note});
+/// Study aids, with what has been reviewed and what is due.
+///
+/// Was a flat list of everything in note order, reset every time the tab was opened: a
+/// person who answered twelve cards on Monday was shown the same twelve on Tuesday with
+/// no record that Monday happened. The aids were being generated and then thrown away.
+class _StudyTab extends ConsumerStatefulWidget {
+  const _StudyTab({required this.note, required this.recordingId});
 
   final NoteDocument note;
+  final String recordingId;
+
+  @override
+  ConsumerState<_StudyTab> createState() => _StudyTabState();
+}
+
+class _StudyTabState extends ConsumerState<_StudyTab> {
+  /// Reviewing, rather than browsing. Off by default: opening the tab to read the key
+  /// concepts is a different errand from sitting down to answer cards, and starting in
+  /// review mode would ambush the first one with the second.
+  bool _reviewing = false;
+
+  /// What has been answered in this sitting, so a card graded "again" can come back
+  /// without the list reshuffling under the finger that just tapped it.
+  final List<String> _queue = [];
+  int _position = 0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final note = widget.note;
     if (note.keyConcepts.isEmpty &&
         note.flashcards.isEmpty &&
         note.quiz.isEmpty) {
@@ -427,9 +449,44 @@ class _StudyTab extends StatelessWidget {
       );
     }
 
+    final progress =
+        ref.watch(studyProgressProvider(widget.recordingId)).valueOrNull ??
+            const <String, StudyState>{};
+    final keys = _answerableKeys(note);
+    final tally = StudyTally.of(keys, progress, DateTime.now());
+
+    if (_reviewing) {
+      return _ReviewSession(
+        note: note,
+        recordingId: widget.recordingId,
+        queue: _queue,
+        position: _position,
+        onAnswered: _onAnswered,
+        onDone: () => setState(() => _reviewing = false),
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
       children: [
+        _StudyHeader(
+          tally: tally,
+          onReview: tally.due == 0
+              ? null
+              : () => setState(() {
+                    _queue
+                      ..clear()
+                      ..addAll(keys.where((k) =>
+                          (progress[k] ?? const StudyState())
+                              .isDue(DateTime.now())));
+                    _position = 0;
+                    _reviewing = true;
+                  }),
+          onReset: tally.learned == 0 && tally.due == tally.total
+              ? null
+              : () => _confirmReset(context),
+        ),
+        const SizedBox(height: 20),
         if (note.keyConcepts.isNotEmpty) ...[
           Text('Key concepts', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -451,24 +508,295 @@ class _StudyTab extends StatelessWidget {
         if (note.flashcards.isNotEmpty) ...[
           Text('Flashcards', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          for (final card in note.flashcards) _FlashcardTile(card: card),
+          for (final card in note.flashcards)
+            _FlashcardTile(
+              card: card,
+              state: progress[StudyPlan.keyFor('flashcard', card.front)],
+            ),
           const SizedBox(height: 20),
         ],
         if (note.quiz.isNotEmpty) ...[
           Text('Quiz', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           for (var i = 0; i < note.quiz.length; i++)
-            _QuizTile(index: i + 1, question: note.quiz[i]),
+            _QuizTile(
+              index: i + 1,
+              question: note.quiz[i],
+              state: progress[
+                  StudyPlan.keyFor('quiz', note.quiz[i].question)],
+            ),
         ],
       ],
     );
   }
+
+  /// The items a review session can grade.
+  ///
+  /// Key concepts are excluded on purpose: there is no question to get right or wrong,
+  /// so scheduling them would mean asking someone to self-grade a definition they are
+  /// looking at. They stay as reference on this tab.
+  static List<String> _answerableKeys(NoteDocument note) => [
+        for (final card in note.flashcards)
+          StudyPlan.keyFor('flashcard', card.front),
+        for (final question in note.quiz)
+          StudyPlan.keyFor('quiz', question.question),
+      ];
+
+  void _onAnswered(String key, StudyGrade grade) {
+    unawaited(ref
+        .read(repositoryProvider)
+        .recordStudyReview(widget.recordingId, key, grade));
+    setState(() {
+      if (grade == StudyGrade.again) {
+        // Back to the end of this sitting rather than straight back on screen: a card
+        // answered wrong and immediately re-shown is answered from memory of the last
+        // five seconds, which is the one thing spacing exists to prevent.
+        _queue.add(key);
+      }
+      _position++;
+      if (_position >= _queue.length) _reviewing = false;
+    });
+  }
+
+  Future<void> _confirmReset(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start this recording over?'),
+        content: const Text(
+            'Everything you have answered here is forgotten, and every card '
+            'becomes due again. The cards themselves are not changed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep my progress'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Start over'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) {
+      await ref.read(repositoryProvider).resetStudyProgress(widget.recordingId);
+    }
+  }
+}
+
+/// How much there is, how much is due, how much has stuck.
+class _StudyHeader extends StatelessWidget {
+  const _StudyHeader({
+    required this.tally,
+    required this.onReview,
+    required this.onReset,
+  });
+
+  final StudyTally tally;
+  final VoidCallback? onReview;
+  final VoidCallback? onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              // "You are up to date" and "there is nothing here" are different
+              // sentences, and the empty case never reaches this widget.
+              tally.nothingDue
+                  ? 'Nothing due — you are up to date'
+                  : '${tally.due} due of ${tally.total}',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${tally.learned} of ${tally.total} learned',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                FilledButton.icon(
+                  onPressed: onReview,
+                  icon: const Icon(Icons.school_outlined),
+                  label: Text(tally.due == 0
+                      ? 'Nothing to review'
+                      : 'Review ${tally.due}'),
+                ),
+                const Spacer(),
+                if (onReset != null)
+                  TextButton(
+                    onPressed: onReset,
+                    child: const Text('Start over'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One card at a time, answered "Again" or "Got it".
+class _ReviewSession extends StatefulWidget {
+  const _ReviewSession({
+    required this.note,
+    required this.recordingId,
+    required this.queue,
+    required this.position,
+    required this.onAnswered,
+    required this.onDone,
+  });
+
+  final NoteDocument note;
+  final String recordingId;
+  final List<String> queue;
+  final int position;
+  final void Function(String key, StudyGrade grade) onAnswered;
+  final VoidCallback onDone;
+
+  @override
+  State<_ReviewSession> createState() => _ReviewSessionState();
+}
+
+class _ReviewSessionState extends State<_ReviewSession> {
+  bool _revealed = false;
+
+  @override
+  void didUpdateWidget(covariant _ReviewSession oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new card starts hidden, or the answer to the next one is already on screen.
+    if (oldWidget.position != widget.position) _revealed = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (widget.position >= widget.queue.length) {
+      return const SizedBox.shrink();
+    }
+    final key = widget.queue[widget.position];
+    final prompt = _promptFor(key);
+    final answer = _answerFor(key);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                '${widget.position + 1} of ${widget.queue.length}',
+                style: theme.textTheme.labelMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: widget.onDone,
+                child: const Text('Stop'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(prompt, style: theme.textTheme.titleMedium),
+                      if (_revealed) ...[
+                        const Divider(height: 28),
+                        Text(answer, style: theme.textTheme.bodyLarge),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (!_revealed)
+            FilledButton(
+              onPressed: () => setState(() => _revealed = true),
+              child: const Text('Show the answer'),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        widget.onAnswered(key, StudyGrade.again),
+                    child: const Text('Again'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () =>
+                        widget.onAnswered(key, StudyGrade.gotIt),
+                    child: const Text('Got it'),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _promptFor(String key) {
+    for (final card in widget.note.flashcards) {
+      if (StudyPlan.keyFor('flashcard', card.front) == key) return card.front;
+    }
+    for (final question in widget.note.quiz) {
+      if (StudyPlan.keyFor('quiz', question.question) == key) {
+        return question.question;
+      }
+    }
+    return '';
+  }
+
+  String _answerFor(String key) {
+    for (final card in widget.note.flashcards) {
+      if (StudyPlan.keyFor('flashcard', card.front) == key) return card.back;
+    }
+    for (final question in widget.note.quiz) {
+      if (StudyPlan.keyFor('quiz', question.question) == key) {
+        final choices = question.choices;
+        final correct = question.correctIndex;
+        final chosen = correct >= 0 && correct < choices.length
+            ? choices[correct]
+            : '';
+        return question.explanation == null
+            ? chosen
+            : '$chosen\n\n${question.explanation}';
+      }
+    }
+    return '';
+  }
 }
 
 class _FlashcardTile extends StatefulWidget {
-  const _FlashcardTile({required this.card});
+  const _FlashcardTile({required this.card, this.state});
 
   final Flashcard card;
+
+  /// What is known about this card, or null for one never answered. Shown so browsing
+  /// the list says which cards have stuck — otherwise "learned" is a number in a header
+  /// with nothing behind it.
+  final StudyState? state;
 
   @override
   State<_FlashcardTile> createState() => _FlashcardTileState();
@@ -494,6 +822,15 @@ class _FlashcardTileState extends State<_FlashcardTile> {
                   style: theme.textTheme.bodyLarge,
                 ),
               ),
+              if (widget.state?.isLearned ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Tooltip(
+                    message: 'Learned',
+                    child: Icon(Icons.check_circle_outline,
+                        size: 18, color: theme.colorScheme.primary),
+                  ),
+                ),
               Icon(_revealed ? Icons.visibility_off : Icons.visibility,
                   color: theme.colorScheme.onSurfaceVariant, size: 20),
             ],
@@ -505,10 +842,11 @@ class _FlashcardTileState extends State<_FlashcardTile> {
 }
 
 class _QuizTile extends StatefulWidget {
-  const _QuizTile({required this.index, required this.question});
+  const _QuizTile({required this.index, required this.question, this.state});
 
   final int index;
   final QuizQuestion question;
+  final StudyState? state;
 
   @override
   State<_QuizTile> createState() => _QuizTileState();
@@ -530,8 +868,21 @@ class _QuizTileState extends State<_QuizTile> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${widget.index}. ${widget.question.question}',
-                style: theme.textTheme.bodyLarge),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text('${widget.index}. ${widget.question.question}',
+                      style: theme.textTheme.bodyLarge),
+                ),
+                if (widget.state?.isLearned ?? false)
+                  Tooltip(
+                    message: 'Learned',
+                    child: Icon(Icons.check_circle_outline,
+                        size: 18, color: theme.colorScheme.primary),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
             RadioGroup<int>(
               groupValue: _selected,

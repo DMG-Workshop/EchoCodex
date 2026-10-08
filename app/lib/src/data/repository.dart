@@ -566,6 +566,81 @@ class RecordingRepository {
     return affected.length;
   }
 
+  // --- Study progress -----------------------------------------------------------
+
+  /// What is known about every study item on one recording, by item key.
+  ///
+  /// A map rather than a list because the caller has the items and needs their state —
+  /// an item with no row is a card nobody has looked at, which `StudyState()`'s defaults
+  /// already describe, so the absence needs no representation of its own.
+  Stream<Map<String, StudyState>> watchStudyProgress(String recordingId) =>
+      (_db.select(_db.studyProgressEntries)
+            ..where((e) => e.recordingId.equals(recordingId)))
+          .watch()
+          .map((rows) => {
+                for (final row in rows)
+                  row.itemKey: StudyState(
+                    box: row.box,
+                    reviews: row.reviews,
+                    lapses: row.lapses,
+                    lastReviewedAt: row.lastReviewedAt,
+                    dueAt: row.dueAt,
+                  ),
+              });
+
+  /// Records one answer and returns the item's new state.
+  ///
+  /// The schedule itself lives in `StudyPlan`, in transcript_core, with no storage and no
+  /// Flutter anywhere near it. This method's only job is to read what was, hand it over,
+  /// and write what comes back — so "when does this card return" is answered in one place
+  /// and tested in milliseconds.
+  Future<StudyState> recordStudyReview(
+    String recordingId,
+    String itemKey,
+    StudyGrade grade, {
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final existing = await (_db.select(_db.studyProgressEntries)
+          ..where((e) =>
+              e.recordingId.equals(recordingId) & e.itemKey.equals(itemKey)))
+        .getSingleOrNull();
+
+    final before = existing == null
+        ? const StudyState()
+        : StudyState(
+            box: existing.box,
+            reviews: existing.reviews,
+            lapses: existing.lapses,
+            lastReviewedAt: existing.lastReviewedAt,
+            dueAt: existing.dueAt,
+          );
+    final after = StudyPlan.review(before, grade, at);
+
+    await _db.into(_db.studyProgressEntries).insertOnConflictUpdate(
+          StudyProgressRow(
+            recordingId: recordingId,
+            itemKey: itemKey,
+            box: after.box,
+            reviews: after.reviews,
+            lapses: after.lapses,
+            lastReviewedAt: after.lastReviewedAt,
+            dueAt: after.dueAt,
+          ),
+        );
+    return after;
+  }
+
+  /// Forgets everything reviewed on one recording.
+  ///
+  /// Deletes the rows rather than zeroing them, so a card's history is absent the same
+  /// way a never-reviewed card's is. Two representations of "nothing is known" is how one
+  /// of them ends up being counted.
+  Future<void> resetStudyProgress(String recordingId) =>
+      (_db.delete(_db.studyProgressEntries)
+            ..where((e) => e.recordingId.equals(recordingId)))
+          .go();
+
   Future<Recording?> byId(String id) =>
       (_db.select(_db.recordings)..where((r) => r.id.equals(id)))
           .getSingleOrNull();
