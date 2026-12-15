@@ -25,6 +25,7 @@ export 'src/pipeline/quote_verifier.dart';
 export 'src/pipeline/recording_pipeline.dart';
 export 'src/pipeline/section_planner.dart';
 export 'src/pipeline/structure_events.dart';
+export 'src/planning/work_schedule.dart';
 export 'src/study/study_plan.dart';
 export 'src/pipeline/structuring_pipeline.dart';
 export 'src/pipeline/transcript.dart';
