@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
@@ -7,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:echo_codex_app/src/data/database.dart' as db;
 import 'package:echo_codex_app/src/recording/recording_controller.dart';
+import 'package:echo_codex_app/src/recording/desktop_playback.dart';
 import 'package:echo_codex_app/src/screens/note_screen.dart';
 import 'package:echo_codex_app/src/settings/provider_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:transcript_core/transcript_core.dart';
 
 import 'fixtures.dart';
 
@@ -161,27 +162,298 @@ void main() {
     expect(find.textContaining('Alice: Hello there'), findsOneWidget);
   });
 
-  group('playback where just_audio has no implementation', () {
-    tearDown(() {
-      audioPlaybackSupported = () => !Platform.isLinux && !Platform.isWindows;
+  group('the Study tab remembering what was answered', () {
+    /// A note with study aids on it. The default fixture has none, which is the
+    /// empty-tab case and has its own test.
+    Map<String, dynamic> withAids() => noteJson()
+      ..['keyConcepts'] = [
+        {'term': 'OIDC', 'explanation': 'The protocol the new auth flow uses.'}
+      ]
+      ..['flashcards'] = [
+        {'front': 'What replaces the session store?', 'back': 'OIDC-based auth.'},
+        {'front': 'Who owns the migration?', 'back': 'Priya.'},
+      ]
+      ..['quiz'] = [
+        {
+          'question': 'When does the store retire?',
+          'choices': ['Before launch', 'After launch'],
+          'correctIndex': 0,
+          'explanation': 'Agreed in the recording.',
+        }
+      ];
+
+    db.Recording studyRow() =>
+        recordingRow(overrideNote: jsonEncode(withAids()));
+
+    NoteDocument studyNote() => NoteDocument.fromJson(withAids());
+
+    Future<void> openStudy(WidgetTester tester) async {
+      await tester.tap(find.text('Study'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('says how much is due and how much has stuck', (tester) async {
+      await pumpNote(tester, studyRow());
+      await openStudy(tester);
+
+      expect(find.textContaining('due of'), findsOneWidget);
+      expect(find.textContaining('learned'), findsOneWidget,
+          reason: 'the aids were being generated and then thrown away; the '
+              'header is where that becomes visible');
     });
+
+    testWidgets('a review session shows one card, answer hidden',
+        (tester) async {
+      await pumpNote(tester, studyRow());
+      await openStudy(tester);
+
+      await tester.tap(find.textContaining('Review '));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Show the answer'), findsOneWidget);
+      expect(find.text('Got it'), findsNothing,
+          reason: 'grading before seeing the answer is grading nothing');
+    });
+
+    testWidgets('answering records it against the recording', (tester) async {
+      await pumpNote(tester, studyRow());
+      await openStudy(tester);
+      await tester.tap(find.textContaining('Review '));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Show the answer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+
+      final progress = await noteRepo.watchStudyProgress('r_1').first;
+      expect(progress, isNotEmpty,
+          reason: 'this is the whole difference between a study feature and a '
+              'list of cards');
+      expect(progress.values.first.box, 1);
+    });
+
+    testWidgets('a card answered wrong comes back later in the sitting',
+        (tester) async {
+      await pumpNote(tester, studyRow());
+      await openStudy(tester);
+      await tester.tap(find.textContaining('Review '));
+      await tester.pumpAndSettle();
+      final started = find.textContaining(' of ');
+
+      await tester.tap(find.text('Show the answer'));
+      await tester.pumpAndSettle();
+      final before = tester.widget<Text>(started.first).data;
+      await tester.tap(find.text('Again'));
+      await tester.pumpAndSettle();
+
+      // The queue grew by one, so the counter's denominator moved.
+      expect(tester.widget<Text>(find.textContaining(' of ').first).data,
+          isNot(before),
+          reason: 'a card answered wrong and immediately re-shown is answered '
+              'from memory of the last five seconds');
+    });
+
+    testWidgets('an answer survives leaving and reopening the tab',
+        (tester) async {
+      await pumpNote(tester, studyRow());
+      await openStudy(tester);
+      await tester.tap(find.textContaining('Review '));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show the answer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+      await openStudy(tester);
+
+      expect(find.textContaining('due of'), findsOneWidget);
+      final progress = await noteRepo.watchStudyProgress('r_1').first;
+      expect(progress.values.first.reviews, 1,
+          reason: 'a person who answered twelve cards on Monday was shown the '
+              'same twelve on Tuesday with no record Monday happened');
+    });
+
+    testWidgets('a learned card is marked as learned in the list',
+        (tester) async {
+      await pumpNote(tester, studyRow());
+      final note = studyNote();
+      noteRepo.seedStudy(
+        StudyPlan.keyFor('flashcard', note.flashcards.first.front),
+        StudyState(
+          box: StudyPlan.learnedBox,
+          reviews: 3,
+          dueAt: DateTime.now().add(const Duration(days: 7)),
+        ),
+      );
+      await openStudy(tester);
+
+      expect(find.byTooltip('Learned'), findsWidgets,
+          reason: 'otherwise "learned" is a number in a header with nothing '
+              'behind it');
+    });
+
+    testWidgets('up to date reads differently from nothing to study',
+        (tester) async {
+      await pumpNote(tester, studyRow());
+      final note = studyNote();
+      final soon = DateTime.now().add(const Duration(days: 3));
+      for (final card in note.flashcards) {
+        noteRepo.seedStudy(
+            StudyPlan.keyFor('flashcard', card.front), StudyState(dueAt: soon));
+      }
+      for (final q in note.quiz) {
+        noteRepo.seedStudy(
+            StudyPlan.keyFor('quiz', q.question), StudyState(dueAt: soon));
+      }
+      await openStudy(tester);
+
+      expect(find.text('Nothing due — you are up to date'), findsOneWidget);
+      expect(find.text('Nothing to review'), findsOneWidget);
+    });
+
+    testWidgets('starting over asks first, and declining keeps the progress',
+        (tester) async {
+      await pumpNote(tester, studyRow());
+      noteRepo.seedStudy(
+        StudyPlan.keyFor('flashcard', studyNote().flashcards.first.front),
+        StudyState(
+          box: 4,
+          reviews: 5,
+          dueAt: DateTime.now().add(const Duration(days: 30)),
+        ),
+      );
+      await openStudy(tester);
+
+      await tester.tap(find.text('Start over'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep my progress'));
+      await tester.pumpAndSettle();
+
+      expect(await noteRepo.watchStudyProgress('r_1').first, isNotEmpty);
+    });
+
+    testWidgets('starting over, confirmed, forgets everything',
+        (tester) async {
+      await pumpNote(tester, studyRow());
+      noteRepo.seedStudy(
+        StudyPlan.keyFor('flashcard', studyNote().flashcards.first.front),
+        StudyState(
+          box: 4,
+          reviews: 5,
+          dueAt: DateTime.now().add(const Duration(days: 30)),
+        ),
+      );
+      await openStudy(tester);
+
+      await tester.tap(find.text('Start over'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start over').last);
+      await tester.pumpAndSettle();
+
+      expect(await noteRepo.watchStudyProgress('r_1').first, isEmpty);
+    });
+  });
+
+  group('tags and folders', () {
+    testWidgets('tags and a folder are set in one sheet', (tester) async {
+      await pumpNote(tester, recordingRow());
+
+      await tester.tap(find.byTooltip('Tags and folder'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tags'), findsOneWidget);
+      expect(find.text('Folder'), findsOneWidget,
+          reason: 'one decision — where it goes and what it is about — made '
+              'once, usually right after reading the notes');
+    });
+
+    testWidgets('typing a tag puts it on the recording', (tester) async {
+      await pumpNote(tester, recordingRow());
+      await tester.tap(find.byTooltip('Tags and folder'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Add a tag'), 'work');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(await noteRepo.watchTagsFor('r_1').first, hasLength(1));
+      expect(find.widgetWithText(InputChip, 'work'), findsOneWidget,
+          reason: 'it appears as a removable chip, not just in the database');
+    });
+
+    testWidgets('a tag already in use is offered rather than retyped',
+        (tester) async {
+      await pumpNote(tester, recordingRow());
+      noteRepo.seedTag('hiring');
+      await tester.tap(find.byTooltip('Tags and folder'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Already in use'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ActionChip, 'hiring'));
+      await tester.pumpAndSettle();
+
+      expect(await noteRepo.watchTagsFor('r_1').first, hasLength(1));
+    });
+
+    testWidgets('a tag can be taken off again', (tester) async {
+      await pumpNote(tester, recordingRow());
+      noteRepo.seedTag('work', on: ['r_1']);
+      await tester.tap(find.byTooltip('Tags and folder'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Remove work'));
+      await tester.pumpAndSettle();
+
+      expect(await noteRepo.watchTagsFor('r_1').first, isEmpty);
+    });
+
+    testWidgets('typing a folder files the recording', (tester) async {
+      await pumpNote(tester, recordingRow());
+      await tester.tap(find.byTooltip('Tags and folder'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Unfiled'), 'Work/Standups');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect((await noteRepo.byId('r_1'))!.folder, 'Work/Standups');
+    });
+
+    testWidgets('an unstructured recording can still be filed', (tester) async {
+      await pumpNote(tester, recordingRow(structured: false));
+
+      expect(find.byTooltip('Tags and folder'), findsOneWidget,
+          reason: 'a recording still waiting to be written is exactly the one '
+              'worth filing before it gets lost in the list');
+    });
+  });
+
+  group('playback where it cannot work', () {
+    final original = audioPlaybackUnavailable;
+    tearDown(() => audioPlaybackUnavailable = original);
 
     testWidgets('says why there is no play button instead of leaving a gap',
         (tester) async {
-      audioPlaybackSupported = () => false;
+      audioPlaybackUnavailable =
+          () => 'needs libmpv, which is not installed. The recording is still '
+              'saved, and still exports.';
       await pumpNote(tester, recordingRow(transcriptText: 'said out loud'));
       await tester.tap(find.text('Transcript'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('not available on this platform'),
-          findsOneWidget);
+      expect(find.textContaining('needs libmpv'), findsOneWidget);
       expect(find.textContaining('still saved'), findsOneWidget,
           reason: 'the audio is on disk and still exports — a user who cannot '
               'find the play control is owed that distinction');
     });
 
     testWidgets('the transcript itself still opens and reads', (tester) async {
-      audioPlaybackSupported = () => false;
+      audioPlaybackUnavailable = () => 'no player here';
       await pumpNote(tester, recordingRow(transcriptText: 'said out loud'));
       await tester.tap(find.text('Transcript'));
       await tester.pumpAndSettle();
@@ -194,12 +466,26 @@ void main() {
 
     testWidgets('where playback works, nothing apologises for it',
         (tester) async {
-      audioPlaybackSupported = () => true;
+      audioPlaybackUnavailable = () => null;
       await pumpNote(tester, recordingRow(transcriptText: 'said out loud'));
       await tester.tap(find.text('Transcript'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('not available on this platform'), findsNothing);
+      expect(find.byType(Icon).evaluate().map((e) => (e.widget as Icon).icon),
+          isNot(contains(Icons.volume_off_outlined)),
+          reason: 'the apology is keyed off the seam, not off the platform');
+    });
+
+    testWidgets('the reason the seam gives is the reason shown, verbatim',
+        (tester) async {
+      audioPlaybackUnavailable = () => 'a very specific explanation';
+      await pumpNote(tester, recordingRow(transcriptText: 'said out loud'));
+      await tester.tap(find.text('Transcript'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('a very specific explanation'), findsOneWidget,
+          reason: 'the widget must not second-guess or reword the diagnosis — '
+              'it has no platform knowledge to do it with');
     });
   });
 
